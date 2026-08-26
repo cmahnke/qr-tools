@@ -371,9 +371,11 @@ def main() -> int:
     try:
         import zxingcpp
     except ImportError:
-        import subprocess, importlib
+        import subprocess
         print("zxing-cpp not found, installing...")
         subprocess.check_call([sys.executable, "-m", "pip", "install", "zxing-cpp"])
+
+        # Force Python to update its file system cache
         importlib.invalidate_caches()
         import zxingcpp
 
@@ -400,7 +402,8 @@ def main() -> int:
                 "variant": stem,
                 "scenario": sc_name,
                 "options": opts,
-                "file": photo_path.name,
+                "raw": f"raw/{stem}.png",
+                "file": f"photos/{photo_path.name}",
                 "scans": ok,
                 "content": decoded,
             })
@@ -493,6 +496,7 @@ def main() -> int:
             "scenarios": scenario_names,
             "variants": [],
             "scenario_totals": {},
+            "results": results,
         }
         for v in VARIANTS:
             name = v["name"]
