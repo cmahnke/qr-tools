@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 from .colorize import colorize, contrast_ratio
 from .diffuse import diffuse_data_points, diffuse_free_points, fudge_data_points
 from .imageio import adjust_tone, load_image
-from .qr import make_qr_matrix, module_locked_mask, qr_light_tone, scaled_masks
+from .qr import make_qr_matrix, module_locked_mask, qr_light_tone, scaled_masks, MODES
 from .render import save_png, save_svg, save_txt
 
 DEFAULT_CONTENT = "https://projektemacher.org/"
@@ -26,6 +26,7 @@ def generate_dithered_qr(
     ec: str = "M",
     version: int | None = None,
     mask: int | None = None,
+    mode: str | None = None,
     scale: int = 5,
     pixel_size: int = 8,
     margin_modules: int = 4,
@@ -47,6 +48,7 @@ def generate_dithered_qr(
     min_light_luma: float = 0.70,
     ascii_dark: str = "#",
     ascii_light: str = " ",
+    mirror: bool = False,
 ) -> Path:
     """Generate a dithered QR code image and return the written path."""
     if scale < 2:
@@ -58,7 +60,7 @@ def generate_dithered_qr(
             f"is too low to scan reliably (minimum {MIN_CONTRAST})"
         )
 
-    modules = make_qr_matrix(content, ec=ec, version=version, mask=mask)
+    modules = make_qr_matrix(content, ec=ec, version=version, mask=mask, mode=mode)
     lm = modules.shape[0]
     size = lm * scale
 
@@ -71,6 +73,10 @@ def generate_dithered_qr(
     if gray is not None:
         gray = adjust_tone(gray, gamma, contrast, brightness,
                            min_brightness, max_brightness)
+        if mirror:
+            gray = gray[::-1, ::-1]
+            if rgb is not None:
+                rgb = rgb[::-1, ::-1]
         if fudge > 0:
             fudge_data_points(gray, target, data, fudge)
         if diffuse_data:
@@ -92,6 +98,11 @@ def generate_dithered_qr(
         print(f"Colour contrast ratio: {ratio:.2f}:1 "
               f"(dark luma <= {max_dark_luma}, light luma >= {min_light_luma})")
 
+    if mirror:
+        tone = tone[::-1, ::-1]
+        if core_rgb is not None:
+            core_rgb = core_rgb[::-1, ::-1]
+
     tone = tone.astype(bool)
     output_path = Path(output)
     suffix = output_path.suffix.lower()
@@ -107,13 +118,15 @@ def generate_dithered_qr(
     else:
         raise ValueError(f"unsupported output format '{suffix}' "
                          f"(use .png, .jpg, .svg or .txt)")
-    _report(lm, ec, version, written)
+    _report(lm, ec, version, written, mode)
     return written
 
 
-def _report(lm: int, ec: str, version: int | None, path: Path) -> None:
+def _report(lm: int, ec: str, version: int | None, path: Path,
+            mode: str | None = None) -> None:
     version_text = f"{version}" if version else str((lm - 17) // 4) + " (auto)"
-    print(f"QR version {version_text}, {lm}x{lm} modules, EC level {ec}")
+    mode_text = f", mode {mode}" if mode else ""
+    print(f"QR version {version_text}, {lm}x{lm} modules, EC level {ec}{mode_text}")
     print(f"Written: {path}")
 
 
@@ -137,6 +150,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="force QR version 1-40 (default: auto)")
     parser.add_argument("--mask", type=int, default=None,
                         help="force data mask pattern 0-7 (default: auto)")
+    parser.add_argument("--mode", choices=["auto", "byte", "alphanumeric", "numeric"],
+                        default="auto",
+                        help="QR encoding mode (default: %(default)s; "
+                             "'auto' picks the most efficient mode)")
     parser.add_argument("--scale", type=int, default=5,
                         help="pixels per QR module in the dithered image; odd "
                              "values recommended (default: %(default)s)")
@@ -191,6 +208,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
     parser.add_argument("--invert", action="store_true",
                         help="produce an inverted code (light on dark)")
+    parser.add_argument("--mirror", action="store_true",
+                        help="rotate the QR code 180° so the small finder "
+                             "pattern appears at the top left; the source "
+                             "image keeps its current orientation")
 
     ascii_group = parser.add_argument_group("ascii output (.txt)")
     ascii_group.add_argument("--ascii-dark", default="#", dest="ascii_dark",
@@ -210,6 +231,7 @@ def main(argv: list[str] | None = None) -> int:
             ec=args.ec,
             version=args.version,
             mask=args.mask,
+            mode=args.mode if args.mode != "auto" else None,
             scale=args.scale,
             pixel_size=args.pixel_size,
             margin_modules=args.margin,
@@ -231,6 +253,7 @@ def main(argv: list[str] | None = None) -> int:
             min_light_luma=args.min_light_luma,
             ascii_dark=args.ascii_dark,
             ascii_light=args.ascii_light,
+            mirror=args.mirror,
         )
     except (ValueError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)

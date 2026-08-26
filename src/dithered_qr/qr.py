@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import qrcode
+import qrcode.util as qu
 import numpy as np
 from numpy.typing import NDArray
 
@@ -11,6 +12,13 @@ EC_LEVELS = {
     "M": qrcode.constants.ERROR_CORRECT_M,
     "Q": qrcode.constants.ERROR_CORRECT_Q,
     "H": qrcode.constants.ERROR_CORRECT_H,
+}
+
+MODES = {
+    "auto": None,
+    "byte": qu.MODE_8BIT_BYTE,
+    "alphanumeric": qu.MODE_ALPHA_NUM,
+    "numeric": qu.MODE_NUMBER,
 }
 
 ALIGNMENT_CENTERS: dict[int, list[int]] = {
@@ -58,15 +66,28 @@ ALIGNMENT_CENTERS: dict[int, list[int]] = {
 
 
 def make_qr_matrix(content: str, ec: str = "M", version: int | None = None,
-                   mask: int | None = None) -> NDArray[np.bool_]:
-    """Encode content into a boolean module matrix (True = dark), no border."""
+                   mask: int | None = None,
+                   mode: str | None = None) -> NDArray[np.bool_]:
+    """Encode content into a boolean module matrix (True = dark), no border.
+
+    Parameters
+    ----------
+    mode:
+        ``"auto"`` (default) lets the library pick the most efficient
+        encoding (numeric → alphanumeric → byte).  ``"byte"``,
+        ``"alphanumeric"`` or ``"numeric"`` force that specific mode
+        and raise ``ValueError`` if the data cannot be represented.
+    """
     qr = qrcode.QRCode(
         version=version,
         error_correction=EC_LEVELS[ec],
         mask_pattern=mask,
         border=0,
     )
-    qr.add_data(content)
+    if mode is not None:
+        qr.add_data(qu.QRData(content.encode(), mode=MODES[mode], check_data=True))
+    else:
+        qr.add_data(content)
     qr.make(fit=True)
     return np.array(qr.get_matrix(), dtype=bool)
 

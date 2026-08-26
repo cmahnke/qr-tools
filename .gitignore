@@ -3,3 +3,6 @@
 *.pdf
 *.png
 __pycache__
+*.egg-info
+build
+test_realworld_output/

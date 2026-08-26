@@ -57,6 +57,10 @@ def load_image(path: str | Path | None, size: int) -> tuple[NDArray[np.float64],
         img = _rasterize_svg(path, size)
     else:
         img = Image.open(path)
+    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+        rgba = img.convert("RGBA")
+        background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+        img = Image.alpha_composite(background, rgba)
     img = img.convert("RGB").resize((size, size), Image.LANCZOS)
     rgb = np.asarray(img, dtype=np.float64) / 255.0
     gray = rgb @ np.array([0.299, 0.587, 0.114])

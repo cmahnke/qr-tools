@@ -27,10 +27,46 @@ def _hex(rgb: tuple[int, int, int]) -> str:
     return "#{:02x}{:02x}{:02x}".format(*rgb)
 
 
+def _maximal_rects(mask: NDArray[np.bool_]) -> list[tuple[int, int, int, int]]:
+    """Find maximal rectangles in a binary mask using greedy scanline extension.
+
+    Returns list of (x, y, width, height) tuples.
+    """
+    h, w = mask.shape
+    rects: list[tuple[int, int, int, int]] = []
+    pending: list[tuple[int, int, int, int]] = []
+
+    for y in range(h + 1):
+        runs: list[tuple[int, int]] = []
+        if y < h:
+            for x, length in _dark_runs(mask[y]):
+                runs.append((x, length))
+
+        matched_pending: list[tuple[int, int, int, int]] = []
+        current_runs = list(runs)
+
+        for px, py, pw, ph in pending:
+            found = False
+            for i, (cx, cw) in enumerate(current_runs):
+                if cx == px and cw == pw:
+                    matched_pending.append((px, py, pw, ph + 1))
+                    current_runs.pop(i)
+                    found = True
+                    break
+            if not found:
+                rects.append((px, py, pw, ph))
+
+        pending = matched_pending
+        for cx, cw in current_runs:
+            pending.append((cx, y, cw, 1))
+
+    return rects
+
+
 def save_svg(tone: NDArray[np.bool_], rgb: NDArray[np.uint8] | None,
              path: str | Path, pixel_size: int, margin_dither: int,
              invert: bool = False) -> Path:
-    """Write the dithered result as SVG with run-length merged rectangles.
+    """Write the dithered result as SVG with 2D-merged rectangles.
 
     tone: binary tone at dither resolution, True = light (already inverted
           by the caller when --invert is set).
@@ -48,23 +84,17 @@ def save_svg(tone: NDArray[np.bool_], rgb: NDArray[np.uint8] | None,
         f'<rect width="{canvas}" height="{canvas}" fill="{_hex(background)}"/>',
     ]
     dark = tone <= 0.5
-    for y in range(size):
+    for x, y, w, h in _maximal_rects(dark):
         if rgb is None:
-            for x, length in _dark_runs(dark[y]):
-                parts.append(f'<rect x="{x + margin_dither}" y="{y + margin_dither}" '
-                             f'width="{length}" height="1" fill="#000000"/>')
+            parts.append(f'<rect x="{x + margin_dither}" y="{y + margin_dither}" '
+                         f'width="{w}" height="{h}" fill="#000000"/>')
         else:
-            x = 0
-            while x < size:
-                colour = tuple(int(v) for v in rgb[y, x])
-                x2 = x + 1
-                while x2 < size and tuple(int(v) for v in rgb[y, x2]) == colour:
-                    x2 += 1
-                if colour != background:
-                    parts.append(f'<rect x="{x + margin_dither}" y="{y + margin_dither}" '
-                                 f'width="{x2 - x}" height="1" '
-                                 f'fill="{_hex(colour)}"/>')
-                x = x2
+            colour = tuple(int(v) for v in rgb[y, x])
+            if colour == background:
+                continue
+            parts.append(f'<rect x="{x + margin_dither}" y="{y + margin_dither}" '
+                         f'width="{w}" height="{h}" '
+                         f'fill="{_hex(colour)}"/>')
     parts.append("</svg>")
     path = Path(path)
     path.write_text("\n".join(parts) + "\n", encoding="utf-8")

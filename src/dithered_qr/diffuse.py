@@ -1,3 +1,12 @@
+"""Error diffusion passes for dithered QR codes.
+
+Ports the algorithm from https://www.andrewt.net/dithered-qr-codes:
+data-module pixels are pinned to their QR value and their quantisation
+error is spread over all eight neighbours; every remaining "free" pixel
+is thresholded with a Floyd-Steinberg style pass that only diffuses into
+other free pixels.
+"""
+
 from __future__ import annotations
 
 import numpy as np
