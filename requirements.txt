@@ -1,5 +1,7 @@
 qrcode
 scipy
 numpy
+pillow
 svglib
 reportlab
+cairosvg

@@ -1,6 +1,23 @@
 QR-code tools
 =============
 
+# Dithered QR Code Generator
+
+A Python implementation of [dithered QR codes](https://www.andrewt.net/dithered-qr-codes/wtf/):
+QR codes with an image error-diffusion dithered into the unused space
+around the data modules. Accepts raster images (PNG/JPEG) and SVG files,
+can preserve the source colours in a scannability-safe way, and writes
+PNG, JPEG, SVG or ASCII art.
+
+    pip install -e ".[svg]"
+    dithered-qr "https://example.com" -i photo.svg --keep-color -o qr.png
+
+Also available as a module (`python -m dithered_qr`) or library
+(`from dithered_qr import generate_dithered_qr`).
+
+Full documentation: [docs/dithered-qr.md](docs/dithered-qr.md)
+
+
 # QR Stencil Splitter
 
 A command-line tool that converts a QR code into a set of physical stencil

@@ -745,7 +745,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-if __name__ == "__main__":
+def main() -> None:
     args = parse_args()
     generate_stencil_svgs(
         args.content,
@@ -755,3 +755,7 @@ if __name__ == "__main__":
         module_mm=args.module_mm,
         ec_level=args.ec_level,
     )
+
+
+if __name__ == "__main__":
+    main()
