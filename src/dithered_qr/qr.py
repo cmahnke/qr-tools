@@ -130,7 +130,17 @@ def scaled_masks(locked: NDArray[np.bool_], scale: int) -> tuple[NDArray[np.bool
     size = lm * scale
     m = scale // 2
     idx = np.arange(0, size, scale)
-    offsets = [(m, m)] if scale % 2 else [(m - 1, m - 1), (m - 1, m), (m, m - 1), (m, m)]
+    if scale == 2:
+        # Use two diagonal pixels to leave 50% free per module while
+        # staying scannable: single pixel (25% data) is too fragile
+        # (fails for EC=M on cm-solid.svg), 4 pixels would fill the
+        # whole 2×2 module (no room for dithering). Diagonal (0,0)+(1,1)
+        # scans reliably across EC levels (L/M/Q/H).
+        offsets = [(0, 0), (1, 1)]
+    elif scale % 2:
+        offsets = [(m, m)]
+    else:
+        offsets = [(m - 1, m - 1), (m - 1, m), (m, m - 1), (m, m)]
     data = np.zeros((size, size), dtype=bool)
     for oy, ox in offsets:
         data[np.ix_(idx + oy, idx + ox)] = True

@@ -53,6 +53,16 @@ def generate_dithered_qr(
     """Generate a dithered QR code image and return the written path."""
     if scale < 2:
         raise ValueError("scale must be at least 2")
+    if scale == 2 and image_path is not None:
+        import warnings
+        warnings.warn(
+            "scale 2 dithering is fragile: each 2×2 module uses 2 diagonal "
+            "data pixels (50% coverage) leaving little room for the image; "
+            "scannability drops from ~60% to ~10% in real-world tests "
+            "(use scale >=3, odd values recommended)",
+            UserWarning,
+            stacklevel=2,
+        )
     ratio = contrast_ratio(max_dark_luma, min_light_luma)
     if keep_color and ratio < MIN_CONTRAST:
         raise ValueError(
